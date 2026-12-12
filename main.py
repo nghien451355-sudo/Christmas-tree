@@ -1,421 +1,50 @@
-import math
-import os
-import random
-import sys
+import streamlit as st
+import streamlit.components.v1 as components
 
-os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+st.set_page_config(page_title="Cây thông Noel 3D", page_icon="🎄", layout="wide")
+st.markdown("<h1 style='text-align:center;color:#eafffb'>🎄 Cây thông Noel</h1><p style='text-align:center;color:#a8c9c5'>Kéo chuột để xoay · Cuộn để phóng to/thu nhỏ · Nhấn R để bắt đầu lại</p>", unsafe_allow_html=True)
 
-try:
-    import pygame
-except ImportError:
-    sys.exit(1)
+html = r'''<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#020609;font-family:Arial,sans-serif}canvas{display:block;width:100%;height:760px;cursor:grab}canvas.drag{cursor:grabbing}.hint{position:absolute;right:14px;top:12px;color:#b9d8d5;font-size:12px;background:#061319bb;padding:7px 10px;border:1px solid #23434a;border-radius:10px;pointer-events:none}
+</style></head><body><div class="hint">Kéo để xoay · Cuộn để zoom · R: đặt lại</div><canvas id="c"></canvas>
+<script>
+(()=>{
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
+const BASE_W=1200,BASE_H=760,TR_H=420,TR_R=172,TURNS=5.4,STRANDS=3,STRAND_DOTS=640,TIERS=7,FUZZ_DOTS=4000,GROUND_DOTS=2200,RING_COUNT=16;
+const WHITE=[[255,255,255],[238,252,255],[206,244,252],[176,232,247],[146,212,240]];
+const TEAL=[[188,255,246],[140,256,236],[96,226,216],[60,196,192],[36,152,156]];
+const BG='#020609';let W=1200,H=760,cx=600,cy=380,K=1,yaw=0,pitch=-.32,zoom=1,t=0,last=0,drag=false,lx=0,ly=0;
+let points=[],stars=[],sky=[],starShape=[];
+const rand=(a,b)=>a+Math.random()*(b-a),choice=(a)=>a[Math.floor(Math.random()*a.length)],weighted=(arr,weights)=>{let x=Math.random()*weights.reduce((a,b)=>a+b,0);for(let i=0;i<arr.length;i++){x-=weights[i];if(x<=0)return arr[i]}return arr[arr.length-1]};
+function add(x,y,z,size,color,app,dur){points.push({x,y,z,size,color,app,dur,r:Math.hypot(x,z),th:Math.atan2(z,x)})}
+function build(){points=[];
+ for(let sd=0;sd<STRANDS;sd++){let ao=sd*2*Math.PI/STRANDS;for(let i=0;i<STRAND_DOTS;i++){let f=i/(STRAND_DOTS-1),br=TR_R*Math.pow(1-f,1.05),r=br*(1+.14*Math.sin(f*TURNS*TIERS*.9)),th=f*TURNS*2*Math.PI+ao,app=.45+rand(0,.55),dur=1.75*rand(.85,1.15);add(Math.cos(th)*r*.9,f*TR_H,Math.sin(th)*r,2.1,weighted(WHITE.slice(0,3),[.42,.34,.24]),app,dur);add(Math.cos(th)*r*.9,f*TR_H,Math.sin(th)*r*.9,1.7,weighted(WHITE.slice(1,4),[.4,.36,.24]),app,dur)}}
+ for(let i=0;i<FUZZ_DOTS;i++){let f=Math.pow(Math.random(),.8),br=TR_R*Math.pow(1-f,1.05),r=br*rand(.55,1.02),a=rand(0,Math.PI*2);add(Math.cos(a)*r,f*TR_H,Math.sin(a)*r,choice([1.2,1.6]),weighted(WHITE.slice(1,4),[.4,.38,.22]),.45+rand(0,.7),1.75*rand(.85,1.2))}
+ for(let i=0;i<GROUND_DOTS;i++){let a=rand(0,Math.PI*2),r=Math.pow(Math.random(),.45)*TR_R*3.6;add(Math.cos(a)*r,-2,Math.sin(a)*r,choice([1.2,1.6]),weighted(TEAL,[.3,.3,.2,.12,.08]),.15+r/(TR_R*3.6)*.65,1)}
+ for(let ring=0;ring<RING_COUNT;ring++){let r=TR_R*(.55+ring*.21),n=Math.floor(110+ring*34),app=.18+r/(TR_R*3.6)*.7;for(let i=0;i<n;i++){let a=i/n*Math.PI*2+ring*.42,j=rand(-1.5,1.5);add(Math.cos(a)*(r+j),-2,Math.sin(a)*(r+j),choice([1.2,1.6]),weighted(TEAL.slice(0,4),[.32,.3,.24,.14]),app+rand(-.06,.06),1.15)}}
+ stars=Array.from({length:210},()=>({x:Math.random(),y:Math.random()*.92,r:Math.random()<.14?choice([2,3]):choice([1,1,2]),a:rand(60,255)}));
+ let poly=[];for(let i=0;i<10;i++){let a=-Math.PI/2+i*Math.PI/5,r=i%2?0.42:1;poly.push([Math.cos(a)*r,-Math.sin(a)*r])}starShape=[];for(let i=0;i<10;i++){let a=poly[i],b=poly[(i+1)%10];for(let k=0;k<9;k++){let q=k/9;starShape.push([a[0]+(b[0]-a[0])*q,a[1]+(b[1]-a[1])*q])}}for(let n=0;n<260;){let x=rand(-.95,.95),y=rand(-.95,.95),hit=0;for(let j=0;j<10;j++){let a=poly[j],b=poly[(j+1)%10];if((a[1]>y)!=(b[1]>y)&&x<a[0]+(y-a[1])/(b[1]-a[1]+1e-9)*(b[0]-a[0]))hit++}if(hit%2) {starShape.push([x,y]);n++}}
+}
+function resize(){let dpr=Math.min(devicePixelRatio||1,1.6),rect=canvas.getBoundingClientRect();W=rect.width;H=rect.height;canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);cx=W/2;cy=H*.5;K=(H*.60)/TR_H}window.addEventListener('resize',resize);resize();build();
+function proj(x,y,z){let cyw=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),x1=x*cyw+z*sy,z1=-x*sy+z*cyw,y2=y*cp-z1*sp,z2=y*sp+z1*cp,cam=2.6*TR_H+z2;if(cam<40)return null;let s=2.6*TR_H/cam,dep=Math.max(0,Math.min(1,.5-z2/(2.7*TR_R)));return [cx+x1*K*zoom*s,cy-(y2-TR_H*.42)*K*zoom*s,s,dep]}
+function draw(now){let dt=Math.min((now-last)/1000||0,.05);last=now;t+=dt;yaw+=dt*Math.min(1,t/2);if(t<3)pitch=-.32+.20*(t/3);
+ ctx.fillStyle=BG;ctx.fillRect(0,0,W,H);
+ for(let s of stars){ctx.globalAlpha=(s.a/255)*Math.min(1,t/.9);ctx.fillStyle='#fff';ctx.fillRect(s.x*W,s.y*H,s.r,s.r)}ctx.globalAlpha=1;
+ let buckets=Array.from({length:40},()=>[]);
+ for(let p of points){if(t<p.app)continue;let u=(t-p.app)/p.dur,qx,qy,qz,fresh;if(u>=1){qx=p.x;qy=p.y;qz=p.z;fresh=1-Math.min(1,(t-p.app-p.dur)/.35)}else{let e=1-Math.pow(1-u,2.4),r=20+(p.r-20)*e,th=p.th-(1-e)*2;qx=Math.cos(th)*r;qy=-4+(p.y+4)*e;qz=Math.sin(th)*r;fresh=1}let pp=proj(qx,qy,qz);if(!pp)continue;let [px,py,sc,dep]=pp,pulse=0;if(t>3.5&&t<5) pulse=1.3*Math.exp(-Math.pow((t-3.5)*620-(TR_H-p.y),2)/(2*68*68));let br=(.42+.85*dep)*(1+pulse),c=p.color.map(v=>Math.min(255,Math.floor((v+255*fresh*.6)*br))),size=Math.max(1,p.size*(.6+.8*dep)*sc),bi=Math.max(0,Math.min(39,Math.floor((1-dep)*39)));buckets[bi].push([px,py,size,c])}
+ for(let b of buckets){for(let p of b){ctx.fillStyle=`rgb(${p[3][0]},${p[3][1]},${p[3][2]})`;ctx.fillRect(p[0],p[1],p[2],p[2])}}
+ let tipY=TR_H+24,tipX=cx,tipP=proj(0,tipY,0),tipSy=tipP?tipP[1]:cy-TR_H*K;
+ // meteor streak
+ if(t>2.3&&t<3.5){let pr=(t-2.3)/1.2,e=Math.pow(pr,1.35),sx=cx-.58*W,sy=tipSy-.10*H;for(let j=0;j<48;j++){let ep=Math.max(0,e-j*.011),x=sx+(tipX-sx)*ep,y=sy+(tipSy-sy)*ep,k=1-j/48,d=Math.max(1,4.2*k*(.6+.4*pr));ctx.fillStyle=`rgb(${Math.floor(236*k)},${Math.floor(246*k)},255)`;ctx.fillRect(x,y,d,d)}}
+ if(t>3.5&&t<4.75){let k=(t-3.5)/1.25,r=60+k*TR_R*6.2,fade=Math.pow(1-k,1.8);ctx.fillStyle=`rgba(206,176,255,${fade})`;for(let i=0;i<200;i++){let a=i/200*Math.PI*2,p=proj(Math.cos(a)*r,-2,Math.sin(a)*r);if(p)ctx.fillRect(p[0],p[1],2,2)}}
+ if(t>=3.5){let prog=Math.min(1,(t-3.5)/.45),e=1-Math.pow(1-prog,3),tw=40*(.65+.35*e)*(1+.05*Math.sin(t*1.8));ctx.fillStyle='#fff';for(let [x,y] of starShape)ctx.fillRect(tipX+x*tw,tipSy-y*tw,2,2);let gr=ctx.createRadialGradient(tipX,tipSy,1,tipX,tipSy,tw*2.8);gr.addColorStop(0,'rgba(255,255,255,.9)');gr.addColorStop(1,'rgba(130,235,255,0)');ctx.fillStyle=gr;ctx.beginPath();ctx.arc(tipX,tipSy,tw*2.8,0,Math.PI*2);ctx.fill();if(t<3.82){ctx.fillStyle=`rgba(255,250,255,${.16*Math.pow(1-(t-3.5)/.32,2.6)})`;ctx.fillRect(0,0,W,H)}
+ ctx.globalAlpha=Math.min(1,(t-3.2)/.9);ctx.fillStyle='#e8fffc';ctx.font='italic 34px cursive';ctx.fillText('Merry Christmas',24,48);ctx.globalAlpha=1}
+ requestAnimationFrame(draw)}requestAnimationFrame(draw);
+canvas.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;ly=e.clientY;canvas.classList.add('drag');canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointerup',()=>{drag=false;canvas.classList.remove('drag')});canvas.addEventListener('pointermove',e=>{if(!drag)return;yaw+=(e.clientX-lx)*.009;pitch=Math.max(-.8,Math.min(.8,pitch+(e.clientY-ly)*.008));lx=e.clientX;ly=e.clientY});canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.6,Math.min(1.9,zoom+(e.deltaY<0?.08:-.08)))},{passive:false});window.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='r'){t=0;yaw=0;pitch=-.32;zoom=1}});
+})();
+</script></body></html>'''
 
-BASE_W, BASE_H = 1200, 760
-FPS = 60
-BG = (2, 6, 9)
-
-TURNS = 5.4
-STRANDS = 3
-STRAND_DOTS = 640
-TIERS = 7
-FUZZ_DOTS = 4000
-GROUND_DOTS = 2200
-RING_COUNT = 16
-STARS = 210
-
-AUTO_SPIN = 1
-T_VORTEX = 0.45
-VORTEX_DUR = 1.75
-T_METEOR = 2.3
-T_IMPACT = 3.5
-
-WHITE = [
-    (255, 255, 255),
-    (238, 252, 255),
-    (206, 244, 252),
-    (176, 232, 247),
-    (146, 212, 240),
-]
-TEAL = [
-    (188, 255, 246),
-    (140, 256, 236),
-    (96, 226, 216),
-    (60, 196, 192),
-    (36, 152, 156),
-]
-WIDTH, HEIGHT = BASE_W, BASE_H
-S = 1.0
-CX, CY = BASE_W / 2.0, BASE_H * 0.5
-TR_H, TR_R = 420.0, 172.0
-K = 1.0
-
-
-def layout(w, h):
-    global WIDTH, HEIGHT, S, CX, CY, K
-    WIDTH, HEIGHT = w, h
-    S = min(w / BASE_W, h / BASE_H)
-    CX, CY = w / 2.0, h * 0.5
-    K = (h * 0.60) / TR_H
-
-
-def build_points():
-    pts = []
-
-    def add(x, y, z, size, color, app, dur):
-        pts.append((x, y, z, size, color, app, dur, math.hypot(x, z), math.atan2(z, x)))
-
-    for sd in range(STRANDS):
-        ao = sd * 2 * math.pi / STRANDS
-        for i in range(STRAND_DOTS):
-            f = i / float(STRAND_DOTS - 1)
-            base_r = TR_R * pow(1.0 - f, 1.05)
-            scallop = 1.0 + 0.14 * math.sin(f * TURNS * TIERS * 0.9)
-            r = base_r * scallop
-            th = f * TURNS * 2 * math.pi + ao
-            app = T_VORTEX + random.uniform(0.0, 0.55)
-            dur = VORTEX_DUR * random.uniform(0.85, 1.15)
-            add(math.cos(th) * r * 0.9, f * TR_H, math.sin(th) * r,
-                2.1, random.choices(WHITE[0:3], weights=(0.42, 0.34, 0.24))[0], app, dur)
-            add(math.cos(th) * r * 0.9, f * TR_H, math.sin(th) * r * 0.9,
-                1.7, random.choices(WHITE[1:4], weights=(0.4, 0.36, 0.24))[0], app, dur)
-
-    for _ in range(FUZZ_DOTS):
-        f = random.random() ** 0.8
-        base_r = TR_R * pow(1.0 - f, 1.05)
-        r = base_r * random.uniform(0.55, 1.02)
-        th = random.uniform(0, 2 * math.pi)
-        add(math.cos(th) * r, f * TR_H, math.sin(th) * r,
-            random.choice((1.2, 1.6)), random.choices(WHITE[1:4], weights=(0.4, 0.38, 0.22))[0],
-            T_VORTEX + random.uniform(0.0, 0.7), VORTEX_DUR * random.uniform(0.85, 1.2))
-
-    for _ in range(GROUND_DOTS):
-        ang = random.uniform(0, 2 * math.pi)
-        rad = (random.random() ** 0.45) * TR_R * 3.6
-        add(math.cos(ang) * rad, -2, math.sin(ang) * rad,
-            random.choice((1.2, 1.6)),
-            random.choices(TEAL, weights=(0.3, 0.3, 0.2, 0.12, 0.08))[0],
-            0.15 + (rad / (TR_R * 3.6)) * 0.65, 1.0)
-
-    # 地面同心星环
-    for ring in range(RING_COUNT):
-        rad = TR_R * (0.55 + ring * 0.21)
-        n = int(110 + ring * 34)
-        app = 0.18 + (rad / (TR_R * 3.6)) * 0.7
-        for i in range(n):
-            ang = i / n * 2 * math.pi + ring * 0.42
-            jit = random.uniform(-1.5, 1.5)
-            add(math.cos(ang) * (rad + jit), -2, math.sin(ang) * (rad + jit),
-                random.choice((1.2, 1.6)),
-                random.choices(TEAL[0:4], weights=(0.32, 0.3, 0.24, 0.14))[0],
-                app + random.uniform(-0.06, 0.06), 1.15)
-    return pts
-
-
-def build_star_shape():
-    """五角星的占阵 (单位坐标，贴片缩放，永远正面朝镜头)"""
-    outer, inner = 1.0, 0.42
-    pts = []
-    for i in range(10):
-        ang = -math.pi / 2 + i * math.pi / 5
-        r = outer if i % 2 == 0 else inner
-        pts.append((math.cos(ang) * r, -math.sin(ang) * r))
-    dense = []
-    for i in range(len(pts)):
-        a, b = pts[i], pts[(i + 1) % len(pts)]
-        for k in range(9):
-            t = k / 9.0
-            dense.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
-    filled = []
-    while len(filled) < 260:
-        rx, ry = random.uniform(-0.95, 0.95), random.uniform(-0.95, 0.95)
-        hits = 0
-        for j in range(len(pts)):
-            a, b = pts[j], pts[(j + 1) % len(pts)]
-            if (a[1] > ry) != (b[1] > ry):
-                if rx < a[0] + (ry - a[1]) / (b[1] - a[1] + 1e-9) * (b[0] - a[0]):
-                    hits += 1
-        if hits % 2 == 1:
-            filled.append((rx, ry))
-    return dense + filled
-
-
-def make_glow(size=220):
-    surf = pygame.Surface((size, size))
-    surf.fill((0, 0, 0))
-    c = size // 2
-    for i in range(48, 0, -1):
-        rad = int(c * i / 48.0)
-        k = ((48 - i) / 48.0) ** 2.2
-        pygame.draw.circle(surf, (int(168 * k * 0.62), int(244 * k * 0.62),
-                                 int(255 * k * 0.62)), (c, c), rad)
-    return surf
-
-
-def make_sky(w, h):
-    surf = pygame.Surface((w, h), pygame.SRCALPHA)
-    for _ in range(STARS):
-        x, y = random.uniform(0, w), random.uniform(0, h * 0.92)
-        if random.random() < 0.14:
-            r, a = random.choice((2, 3)), random.randint(180, 255)
-        else:
-            r, a = random.choice((1, 1, 2)), random.randint(60, 190)
-        surf.fill((255, 255, 255, a), (int(x), int(y), r, r))
-    return surf
-
-
-# ----------------- 主程序 -----------------
-def main():
-    pygame.init()
-    try:
-        info = pygame.display.Info()
-        desk_w, desk_h = info.current_w or BASE_W, info.current_h or BASE_H
-    except Exception:
-        desk_w, desk_h = BASE_W, BASE_H
-
-    win_w = max(760, min(BASE_W, int(desk_w * 0.88)))
-    win_h = max(520, min(BASE_H, int(desk_h * 0.88)))
-    screen = pygame.display.set_mode((win_w, win_h), pygame.RESIZABLE)
-    pygame.display.set_caption("Caythong")
-    layout(win_w, win_h)
-
-    clock = pygame.time.Clock()
-    font = pygame.font.Font(None, max(20, int(30 * max(S, 0.8))))
-
-    sky = make_sky(WIDTH, HEIGHT)
-    glow = make_glow()
-    pts = build_points()
-    star = build_star_shape()
-    layer = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
-
-    BUCKETS = 56
-    buckets = [[] for _ in range(BUCKETS)]
-    yaw, pitch, zoom = 0.0, -0.32, 1.0
-    t = 0.0
-    dragging = False
-    is_full = False
-    running = True
-
-    while running:
-        dt = min(clock.tick(FPS) / 1000.0, 0.05)
-        t += dt
-        # 开场转得慢，长好之后正常转
-        yaw += dt * AUTO_SPIN * min(1.0, t / 2.0)
-        # 开场镜头从俯视慢慢抬平，有点运镜感
-        if t < 3.0:
-            pitch = -0.32 + 0.20 * (t / 3.0)
-
-        keys = pygame.key.get_pressed()
-        if keys[pygame.K_LEFT]:
-            yaw -= dt * 2.2
-        if keys[pygame.K_RIGHT]:
-            yaw += dt * 2.2
-        if keys[pygame.K_UP]:
-            pitch = max(-0.8, pitch - dt * 1.4)
-        if keys[pygame.K_DOWN]:
-            pitch = min(0.8, pitch + dt * 1.4)
-        if keys[pygame.K_PLUS] or keys[pygame.K_EQUALS]:
-            zoom = min(1.9, zoom + dt * 0.9)
-        if keys[pygame.K_MINUS]:
-            zoom = max(0.6, zoom - dt * 0.9)
-
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                running = False
-            elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE:
-                    running = False
-                elif event.key == pygame.K_F11:
-                    is_full = not is_full
-                    if is_full:
-                        screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
-                    else:
-                        screen = pygame.display.set_mode((win_w, win_h), pygame.RESIZABLE)
-                    layout(*screen.get_size())
-                    sky = make_sky(WIDTH, HEIGHT)
-                    layer = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
-                elif event.key == pygame.K_r:
-                    t = 0.0
-                    yaw, pitch, zoom = 0.0, -0.32, 1.0
-            elif event.type == pygame.MOUSEBUTTONDOWN:
-                if event.button == 1:
-                    dragging = True
-                elif event.button == 4:
-                    zoom = min(1.9, zoom + 0.08)
-                elif event.button == 5:
-                    zoom = max(0.6, zoom - 0.08)
-            elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
-                dragging = False
-            elif event.type == pygame.MOUSEMOTION and dragging:
-                yaw += event.rel[0] * 0.009
-                pitch = max(-0.8, min(0.8, pitch + event.rel[1] * 0.008))
-            elif event.type == pygame.VIDEORESIZE:
-                screen = pygame.display.set_mode((max(760, event.w), max(520, event.h)),
-                                                 pygame.RESIZABLE)
-                layout(*screen.get_size())
-                sky = make_sky(WIDTH, HEIGHT)
-                layer = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
-
-        # ---- 相机 ----
-        screen.fill(BG)
-        sky.set_alpha(int(255 * min(1.0, t / 0.9)))
-        screen.blit(sky, (0, 0))
-
-        cy_, sy_ = math.cos(yaw), math.sin(yaw)
-        cp, sp = math.cos(pitch), math.sin(pitch)
-        cam_d = 2.6 * TR_H
-        target_y = TR_H * 0.42
-        kz = K * zoom
-
-        def proj(x, y, z):
-            x1 = x * cy_ + z * sy_
-            z1 = -x * sy_ + z * cy_
-            y2 = y * cp - z1 * sp
-            z2 = y * sp + z1 * cp
-            zc = cam_d + z2
-            if zc < 40:
-                return None
-            s_ = cam_d / zc
-            dep = 0.5 - z2 / (2.7 * TR_R)
-            dep = 0.0 if dep < 0 else (1.0 if dep > 1 else dep)
-            return CX + x1 * kz * s_, CY - (y2 - target_y) * kz * s_, s_, dep
-
-        for b in buckets:
-            b.clear()
-
-        for (x, y, z, size, color, app, dur, r0, th0) in pts:
-            if t < app:
-                continue
-            u = (t - app) / dur
-            if u >= 1.0:
-                qx, qy, qz = x, y, z
-                fresh = 1.0 - min(1.0, (t - app - dur) / 0.35)
-            else:
-                # 龙卷：从中心低处螺旋上升、边转边被甩到自己的位置上
-                e = 1.0 - (1.0 - u) ** 2.4
-                r_t = 20.0 + (r0 - 20.0) * e
-                qy = -4.0 + (y + 4.0) * e
-                th_t = th0 - (1.0 - e) * 2.0
-                qx = math.cos(th_t) * r_t
-                qz = math.sin(th_t) * r_t
-                fresh = 1.0
-
-            p = proj(qx, qy, qz)
-            if p is None:
-                continue
-            px, py, s_, dep = p
-
-            # 流星砸中后，一道光晕从树顶往下扫
-            if T_IMPACT < t < T_IMPACT + 1.5:
-                k = (t - T_IMPACT) * 620.0
-                pulse = 1.3 * math.exp(-((k - (TR_H - y)) ** 2) / (2 * 68.0 ** 2))
-            else:
-                pulse = 0.0
-
-            bright = (0.42 + 0.85 * dep) * (1.0 + pulse)
-            c = (min(255, int((color[0] + 255 * fresh * 0.6) * bright)),
-                 min(255, int((color[1] + 255 * fresh * 0.6) * bright)),
-                 min(255, int((color[2] + 255 * fresh * 0.6) * bright)))
-            dsize = max(1, int(round(size * (0.6 + 0.8 * dep) * s_)))
-            b1 = int((1.0 - dep) * (BUCKETS - 1))
-            b1 = 0 if b1 < 0 else (BUCKETS - 1 if b1 >= BUCKETS else b1)
-            buckets[b1].append((int(px), int(py), dsize, c))
-
-        layer.fill((0, 0, 0, 0))
-        for bkt in buckets:
-            for px, py, dsize, c in bkt:
-                layer.fill(c, (px, py, dsize, dsize))
-
-        # ---- 树尖的屏幕坐标 (流星的目标点) ----
-        tip_y = TR_H + 24
-        tip_sx = CX
-        tip_sy = CY - (tip_y * cp - target_y) * kz
-
-        # ---- 流星：拖着一条长尾从左上砸向树尖 ----
-        if T_METEOR < t < T_IMPACT:
-            prog = (t - T_METEOR) / (T_IMPACT - T_METEOR)
-            e = prog ** 1.35
-            sx0, sy0 = CX - 0.58 * WIDTH, tip_sy - 0.10 * HEIGHT
-            for j in range(48):
-                ep = max(0.0, e - j * 0.011)
-                mx = sx0 + (tip_sx - sx0) * ep
-                my = sy0 + (tip_sy - sy0) * ep
-                k = 1.0 - j / 48.0
-                d = max(1, int(4.2 * k * (0.6 + 0.4 * prog)))
-                layer.fill((int(196 * k + 40 * k), int(246 * k), int(255 * k)),
-                           (int(mx), int(my), d, d))
-            mx = sx0 + (tip_sx - sx0) * e
-            my = sy0 + (tip_sy - sy0) * e
-            layer.fill((240, 255, 255), (int(mx) - 3, int(my) - 3, 6, 6))
-
-        # ---- 冲击波：沿地面向外扩散的一圈 ----
-        if T_IMPACT < t < T_IMPACT + 1.25:
-            k = (t - T_IMPACT) / 1.25
-            rr = 60.0 + k * TR_R * 6.2
-            fade = (1.0 - k) ** 1.8
-            n = 200
-            for i in range(n):
-                a2 = i / n * 2 * math.pi
-                p = proj(math.cos(a2) * rr, -2, math.sin(a2) * rr)
-                if p is None:
-                    continue
-                px, py, s_, dep = p
-                d = max(1, int((2.6 - 1.4 * k) * s_))
-                layer.fill((int(206 * fade), int(176 * fade), int(255 * fade)),
-                           (int(px), int(py), d, d))
-
-        # ---- 树尖的星：砸中之后才出现 ----
-        if t >= T_IMPACT:
-            prog = min(1.0, (t - T_IMPACT) / 0.45)
-            e = 1.0 - (1.0 - prog) ** 3
-            tw = 40.0 * (0.65 + 0.35 * e) * (1.0 + 0.05 * math.sin(t * 1.8))
-            for hx, hy in star:
-                layer.fill((255, 255, 255),
-                           (int(tip_sx + hx * tw), int(tip_sy - hy * tw), 2, 2))
-        else:
-            tw = 40.0 * (0.65 + 0.35 * min(1.0, max(0.0, (t - T_METEOR) / (T_IMPACT - T_METEOR))))
-            e = 0.0
-
-        screen.blit(layer, (0, 0))
-        small = pygame.transform.smoothscale(layer, (WIDTH // 6, HEIGHT // 6))
-        screen.blit(pygame.transform.smoothscale(small, (WIDTH, HEIGHT)), (0, 0),
-                    special_flags=pygame.BLEND_ADD)
-
-        # ---- 砸中瞬间的全场白光 ----
-        if T_IMPACT <= t < T_IMPACT + 0.32:
-            k = max(0.0, 1.0 - (t - T_IMPACT) / 0.32)
-            flash = pygame.Surface((WIDTH, HEIGHT))
-            flash.fill((255, 250, 255))
-            flash.set_alpha(int(42 * k ** 2.6))
-            screen.blit(flash, (0, 0))
-
-        # ---- 星星的柔光：飞行时跟着流星跑，砸中后落在树尖 ----
-        if T_METEOR < t < T_IMPACT:
-            prog = (t - T_METEOR) / (T_IMPACT - T_METEOR)
-            e2 = prog ** 1.35
-            sx0, sy0 = CX - 0.58 * WIDTH, tip_sy - 0.10 * HEIGHT
-            gx = sx0 + (tip_sx - sx0) * e2
-            gy = sy0 + (tip_sy - sy0) * e2
-            gw = max(14, int(150 * (0.4 + 0.6 * prog)))
-            g = pygame.transform.smoothscale(glow, (gw, gw))
-            screen.blit(g, (int(gx - gw / 2), int(gy - gw / 2)), special_flags=pygame.BLEND_ADD)
-        elif t >= T_IMPACT:
-            gw = max(10, int(tw * 4.4))
-            g = pygame.transform.smoothscale(glow, (gw, gw))
-            screen.blit(g, (int(tip_sx - gw / 2), int(tip_sy - gw / 2)),
-                        special_flags=pygame.BLEND_ADD)
-
-        pad = int(26 * max(S, 0.72))
-        if t > T_IMPACT:
-            hand_font = pygame.font.Font("GreatVibes-Regular.ttf", 52)
-            txt = hand_font.render("Merry Christmas", True, (232, 255, 252))
-            txt.set_alpha(int(255 * min(1.0, (t - T_IMPACT + 0.3) / 0.9)))
-            screen.blit(txt, (pad, pad))
-
-        pygame.display.flip()
-
-    pygame.quit()
-    sys.exit(0)
-
-
-if __name__ == "__main__":
-    main()
+components.html(html, height=780, scrolling=False)
+st.caption("Phiên bản web: phần hoạt ảnh được vẽ trong trình duyệt; Streamlit phục vụ giao diện và triển khai ứng dụng.")
